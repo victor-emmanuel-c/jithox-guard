@@ -1,0 +1,28 @@
+{
+  "tools": [
+    {
+      "name": "read_note",
+      "description": "Synthetic note fixture",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      }
+    },
+    {
+      "name": "write_note",
+      "description": "Synthetic note fixture",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "required": []
+      }
+    }
+  ]
+}

@@ -1,0 +1,37 @@
+[build-system]
+requires = ["hatchling>=1.26,<2"]
+build-backend = "hatchling.build"
+
+[project]
+name = "jithox"
+version = "0.2.0rc1"
+description = "Local stdio MCP policy enforcement and tamper-evident audit verification"
+readme = "README.md"
+requires-python = ">=3.9.6"
+dependencies = []
+classifiers = ["Operating System :: POSIX", "Programming Language :: Python :: 3"]
+
+[project.scripts]
+jithox = "jithox_cli.scripts.jithox:main"
+jithox-demo-mcp = "jithox_cli.examples.quickstart.demo_mcp_server:main"
+
+# Keep the distribution independent of the size and contents of the operator's workspace. It holds the guard
+# commands only; verification, data-hub, model-router and the bounty scripts stay in the source checkout.
+[tool.hatch.build]
+only-include = [
+  "guardrail/approval.py", "guardrail/audit.py", "guardrail/classify.py", "guardrail/container.py", "guardrail/discover.py", "guardrail/egress_proxy.py", "guardrail/fetch.py", "guardrail/hermes_yaml.py", "guardrail/http_transport.py",
+  "guardrail/mcp_proxy.py", "guardrail/policy_engine.py", "guardrail/practice.py", "guardrail/scan.py", "guardrail/scan_policy.py", "guardrail/verify_policy.py",
+  "scripts/jithox.py", "scripts/jithox_paths.py", "scripts/atomic_jsonl.py",
+  "examples/quickstart/demo_mcp_server.py", "examples/quickstart/policy.json",
+]
+
+[tool.hatch.build.targets.wheel]
+dev-mode-dirs = ["scripts/editable"]
+
+# uvx --from . reuses its build of this folder until one of these files changes; uv alone watches pyproject.toml.
+[tool.uv]
+cache-keys = [{ file = "pyproject.toml" }, { file = "guardrail/*.py" }, { file = "scripts/*.py" },
+              { file = "examples/quickstart/*" }]
+
+[tool.hatch.build.targets.wheel.sources]
+"" = "jithox_cli"

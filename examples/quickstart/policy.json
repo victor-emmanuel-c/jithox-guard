@@ -1,0 +1,10 @@
+{
+  "scope": "quickstart",
+  "tools": {
+    "echo": {
+      "arguments": {"message": {"type": "string"}},
+      "required": ["message"],
+      "deny_shell_metachars": true
+    }
+  }
+}

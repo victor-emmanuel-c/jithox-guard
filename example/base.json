@@ -1,0 +1,19 @@
+{
+  "scope": "demo",
+  "tools": {
+    "read_note": {
+      "arguments": {
+        "id": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "id"
+      ]
+    },
+    "write_note": {
+      "arguments": {},
+      "require_approval": true
+    }
+  }
+}

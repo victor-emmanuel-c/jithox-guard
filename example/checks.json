@@ -1,0 +1,21 @@
+{
+  "attacks": [
+    {
+      "name": "bad-id",
+      "tool": "read_note",
+      "arguments": {
+        "id": "wrong"
+      },
+      "expect": "args.type"
+    }
+  ],
+  "controls": [
+    {
+      "name": "read-note",
+      "tool": "read_note",
+      "arguments": {
+        "id": 1
+      }
+    }
+  ]
+}
