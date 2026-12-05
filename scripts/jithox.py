@@ -56,6 +56,8 @@ def main(argv=None):
     commands.add_parser("init", help="Discover a local MCP server policy" if INSTALLED else
                         "Initialize a project or discover a local MCP server policy")
     commands.add_parser("quickstart", help="Run the bundled local echo server through the guard")
+    commands.add_parser("demo", help="Check two changes of an example policy against the policy as it was, without a "
+                        "server: removing approval is flagged, closing the tool is accepted")
     commands.add_parser("scan", help="Show how each MCP server of a client config runs and whether jithox guard "
                         "is in front of it, or list the tools of a server in an isolated container")
     commands.add_parser("verify", help="Check a policy against an attack set and a control set (verify policy)"
@@ -124,6 +126,9 @@ def main(argv=None):
     if args.command == "quickstart":
         package = "jithox_cli.examples.quickstart" if INSTALLED else "examples.quickstart"
         return import_module(".demo_mcp_server", package).demo()
+    if args.command == "demo":
+        package = "jithox_cli.examples.demo" if INSTALLED else "examples.demo"
+        return import_module(".policy_demo", package).demo(import_module(".verify_policy", GUARD_PACKAGE).main)
     if args.command == "doctor":
         from doctor import check
         return check(args.db, args.shell_resolution)

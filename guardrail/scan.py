@@ -986,7 +986,8 @@ def build(config, name, out, image):
 
 
 def main(argv, prog="jithox scan"):
-    parser = argparse.ArgumentParser(prog=prog, description=__doc__.splitlines()[0])
+    # The docstring is None under python -OO, which drops every docstring.
+    parser = argparse.ArgumentParser(prog=prog, description=__doc__ and __doc__.splitlines()[0])
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--config", type=Path,
                       help="An MCP client config: .mcp.json, ~/.claude.json, Cursor's mcp.json, Claude Desktop's, "

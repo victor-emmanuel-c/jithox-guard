@@ -1,38 +1,45 @@
-# Jithox Guard: catch MCP permission changes before release
-From commit `9ef3dee`, packaged as `0.2.0rc1` to avoid confusing it with the older `0.1.0`. This developer preview includes the guard sources and an offline policy comparison. No account, Docker or model required for this policy comparison. The demo does not start a live server.
+# Jithox Guard
 
-## First result in one command
-
-Did a change let an MCP tool write without human approval? On macOS with Python 3.9.6+ and venv/pip available, unzip and run this from the extracted folder:
+Jithox Guard watches over AI agents that run unattended. Every tool call goes through your policy, and no AI takes part in that decision.
 
 ```sh
-sh try.sh
+uvx --from git+https://github.com/victor-emmanuel-c/jithox-guard jithox demo
 ```
 
-This checks the wheel checksum, temporarily installs the bundled wheel without fetching packages, and compares two synthetic policies. Look for `Weakened: tools.write_note.require_approval: off`. Two ordinary checks can say PASS and the verifier can still reject the policy. `DEMO PASSED` means the harness saw both the expected refusal and the accepted stricter policy; it is not the exit status to use for gating a real PR. No agent config, model, credentials or Docker required. The demo removes its own temporary environment. If you have an older Jithox installation, this demo does not use or replace it.
+This needs [uv](https://docs.astral.sh/uv/) and git.
 
-## Use the verifier with your own test files (persistent install)
-Unzip the kit, then from the folder containing this README run:
-```sh
-shasum -a 256 -c SHA256SUMS
-python3 -m venv .venv
-.venv/bin/python -I -m pip --disable-pip-version-check install --no-index --no-deps ./jithox-0.2.0rc1-py3-none-any.whl
-```
-Stop if the checksum fails. The bundled checksum checks integrity, not the identity of the publisher.
+The demo compares two changes to a small example policy. Removing a human approval is flagged (`Weakened: tools.write_note.require_approval: off`, exit 1). Closing the tool passes (exit 0). After the install, the demo needs no server, Docker, network or account.
 
-## Review a candidate policy
-`example/base.json` is the approved baseline; `example/checks.json` and `example/tools.json` are trusted fixtures. For each candidate, substitute its path below for CANDIDATE. Use the actual process exit status, not just the individual PASS lines.
-```sh
-.venv/bin/jithox verify policy CANDIDATE --checks example/checks.json --tools example/tools.json --base example/base.json
-```
-Compare `example/approval-removed.json` and `example/write-closed.json` separately with the same baseline. Exit 0 means these checks pass without a reported widening, 1 means checks failed or the policy widened, 2 means invalid/uncheckable input. Nothing runs against a real MCP server. For coding agents, see `skills/jithox-policy-check/SKILL.md`.
+## What it does
 
+- It sits between an agent and its MCP tools and checks every call before the server sees it.
+- It refuses what your policy does not allow: a closed tool, a path outside the allowed folders, shell syntax in an argument, a value outside a fixed list, or a credential in outgoing data.
+- It makes a call wait for a person when your policy says so.
+- It writes every decision to a hash-chained audit log that `jithox verify-log` checks.
+- It tells you in CI when a policy change lets more through than before.
 
-## Make your own change
-Copy `example/base.json` to a new file. Edit the copy, not the baseline. For example, to allow reading only notes 1, 2 and 3, replace the `id` argument under `tools.read_note.arguments` with `{"type":"integer","enum":[1,2,3]}`. The [complete candidate](example/read-ids.json) is included. `minimum` and `maximum` from JSON Schema are not supported here. An argument accepts `type`, optionally `format` and `enum`. Unknown fields give exit 2, not a pass. At tool level, `enabled: false` closes the tool; `require_approval: true` requires approval.
+It needs Python 3.9.6 or later and uses only the standard library.
+
+It does not stop a model from making mistakes. It only protects calls that go through it, and it cannot prevent misuse of what your policy allows.
+
+## Check a policy change
+
+Install once with `uv tool install git+https://github.com/victor-emmanuel-c/jithox-guard` (or `pipx install git+https://github.com/victor-emmanuel-c/jithox-guard`), clone this repository and run from its folder:
 
 ```sh
-.venv/bin/jithox verify policy example/read-ids.json --checks example/checks.json --tools example/tools.json --base example/base.json
+jithox verify policy examples/demo/read-ids.json --checks examples/demo/checks.json --tools examples/demo/tools.json --base examples/demo/base.json
 ```
 
-Did you try it on your own test policy? Use the first-run issue form to report the first step where you had to guess. Share synthetic inputs only. A second use on another policy change is more useful feedback than a star.
+`base.json` is the approved policy. `checks.json` holds attacks that must be refused and calls that must pass, and `tools.json` holds the tool definitions of the server. Exit 0 means the checks pass and nothing was widened. Exit 1 means a check failed or the policy lets more through than the base. Exit 2 means the input could not be checked, for example because of an unknown field. Go by the exit code, not by the individual PASS lines.
+
+`read-ids.json` allows `read_note` only for notes 1, 2 and 3: its `id` argument is `{"type": "integer", "enum": [1, 2, 3]}`. An argument accepts `type`, and optionally `format` and `enum`. At tool level, `enabled: false` closes a tool and `require_approval: true` makes every call wait for a person.
+
+## Put the guard in front of a server
+
+`jithox quickstart` runs a bundled echo server through the guard: one allowed call, one blocked shell delimiter, and the audit log. `jithox scan --config FILE` reads your MCP client config, starts nothing, and shows which servers run without the guard.
+
+## Feedback and security
+
+Tried it on a policy of your own? The first-run issue form asks where you had to guess. Use made-up data only. A second use on another policy change tells us more than a star. Report vulnerabilities privately, as described in [SECURITY.md](SECURITY.md).
+
+MIT licensed.

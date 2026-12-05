@@ -1,0 +1,35 @@
+name: First run with Jithox Guard
+description: Tell us where you got on your own and where you got stuck. No logs or configs needed.
+title: '[First run] '
+body:
+  - type: markdown
+    attributes:
+      value: 'This issue is public. Do not share customer names, tokens, local paths, policy files or logs. Use a made-up example. Do not report suspected vulnerabilities here; see SECURITY.md.'
+  - type: dropdown
+    id: route
+    attributes:
+      label: How did you use Guard?
+      options:
+        - In my own terminal
+        - Through a coding agent
+        - In a pull request
+    validations:
+      required: true
+  - type: dropdown
+    id: result
+    attributes:
+      label: How far did you get without help?
+      options:
+        - I got stuck at install or in the docs
+        - The bundled demo worked
+        - I checked a policy of my own
+        - I used Guard again on a later change
+    validations:
+      required: true
+  - type: textarea
+    id: observation
+    attributes:
+      label: Which action did you want to allow or stop, and what happened instead?
+      description: 'One sentence is enough. If it went well, tell us which result was useful.'
+    validations:
+      required: false

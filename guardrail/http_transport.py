@@ -27,37 +27,73 @@ TOOL_METHODS = ("tools/list", "tools/call", "tasks/result")
 MAX_SESSIONS = 128
 TOKEN = re.compile(r"[!-~]{1,512}", re.ASCII)
 BEARER = re.compile(r"[A-Za-z0-9._~+/-]+=*", re.ASCII)
+# In a tenants file a token is 32 to 512 characters and the name of an agent 1 to 31. No string can be both, so a token
+# is never written to the audit log or sent to the server as a name, and a file written the other way round does not
+# load. A secret of 31 characters or fewer is no token here: written as a name, it is taken for one (README, Limits).
+# A name starts with a letter or digit, so the server never gets . or .. as the name of an agent.
+AGENT = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,30}", re.ASCII)
 
 
-def _tenant(name):
-    """A tenant as an error message may show it."""
-    return "tenant " + (name if re.fullmatch(r"[A-Za-z0-9._-]{1,64}", name) else "(name not shown)")
+def _bearer(value):
+    """A value the tenants file may use as a token."""
+    return isinstance(value, str) and 32 <= len(value) <= 512 and BEARER.fullmatch(value) is not None
+
+
+def _agent(value):
+    """A value the tenants file may use as the name of an agent: always shorter than a token."""
+    return isinstance(value, str) and AGENT.fullmatch(value) is not None
 
 
 def load_tenants(path, default_policy, options):
-    config = decode(path.read_bytes())
+    """Read {"tokens": {TOKEN: AGENT}, "policies": {AGENT: POLICY FILE}} and make the engine of every agent. An error
+    names an entry by its number or an agent by its name, never a token."""
+    try:
+        raw = path.read_bytes()
+    except OSError:
+        raise rpc.TenantsError("it cannot be read") from None
+    try:
+        # The file holds no number, so each is read as a float: a long one is refused alike on every Python.
+        config = json.loads(raw.decode("utf-8"), object_pairs_hook=rpc.unique_object, parse_int=rpc.finite,
+                            parse_float=rpc.finite, parse_constant=rpc.finite)
+    except (ValueError, RecursionError):
+        raise rpc.TenantsError("the file is not valid JSON") from None
     if not isinstance(config, dict) or config.keys() - {"tokens", "policies"}:
-        raise ValueError("invalid tenants config")
+        raise rpc.TenantsError("the file must be a JSON object with tokens and, optionally, policies")
     tokens, policies = config.get("tokens"), config.get("policies", {})
-    if not isinstance(tokens, dict) or not tokens or not isinstance(policies, dict):
-        raise ValueError("expected token and policy mappings")
-    if any(not BEARER.fullmatch(key) or len(key) > 512 or not isinstance(tenant, str)
-           for key, tenant in tokens.items()) or policies.keys() - set(tokens.values()):
-        raise ValueError("invalid token mapping")
+    if not isinstance(tokens, dict) or not tokens:
+        raise rpc.TenantsError("tokens must map at least one token to an agent name")
+    if not isinstance(policies, dict):
+        raise rpc.TenantsError("policies must map agent names to policy files")
+    for number, (key, tenant) in enumerate(tokens.items(), 1):
+        if _agent(key) and _bearer(tenant):
+            # Written the other way round, or a token too short next to a name too long: the guard cannot tell, so it
+            # asks for no swap, which would make a short token a name.
+            raise rpc.TenantsError(f"in entry {number} of tokens, the key is too short for a token and the value too "
+                                   "long for an agent name; the key must be a token of 32 to 512 characters and the "
+                                   "value an agent name of 1 to 31 characters")
+        if not _bearer(key):
+            raise rpc.TenantsError(f"in entry {number} of tokens, the key must be a token of 32 to 512 characters "
+                                   "(letters, digits and . _ ~ + / -, with = only at the end)")
+        if not _agent(tenant):
+            raise rpc.TenantsError(f"in entry {number} of tokens, the value must be an agent name of 1 to 31 "
+                                   "characters (letters, digits and . _ -, starting with a letter or digit)")
+    for number, (tenant, filename) in enumerate(policies.items(), 1):
+        if tenant not in tokens.values():
+            raise rpc.TenantsError(f"in entry {number} of policies, the key names no agent of tokens")
+        if not isinstance(filename, str):
+            raise rpc.TenantsError(f"in entry {number} of policies, the value must be the name of a policy file")
     engines = {}
-    for tenant in set(tokens.values()):
+    for tenant in set(tokens.values()):  # Each name is one of AGENT, so an error may show it.
         policy = default_policy
         if tenant in policies:
-            if not isinstance(policies[tenant], str):
-                raise ValueError("expected tenant policy filename")
             try:
                 policy = (path.parent / policies[tenant]).read_text(encoding="utf-8")
             except (OSError, ValueError):
-                raise rpc.PolicyFileError(_tenant(tenant)) from None
+                raise rpc.PolicyFileError("tenant " + tenant) from None
         try:
             engines[tenant] = rpc.PolicyEngine(policy, tenant=tenant, **options)
         except rpc.PolicyError as exc:
-            raise rpc.PolicyError(_tenant(tenant), str(exc)) from None
+            raise rpc.PolicyError("tenant " + tenant, str(exc)) from None
     return {hashlib.sha256(key.encode("ascii")).digest(): engines[tenant] for key, tenant in tokens.items()}
 
 

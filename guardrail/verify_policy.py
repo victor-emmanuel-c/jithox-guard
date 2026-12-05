@@ -438,7 +438,8 @@ def _judged(policy, engine, unseen, checks, tools, closed):
 
 
 def main(argv, prog="jithox verify policy"):
-    parser = argparse.ArgumentParser(prog=prog, description=__doc__.splitlines()[0],
+    # The docstring is None under python -OO, which drops every docstring.
+    parser = argparse.ArgumentParser(prog=prog, description=__doc__ and __doc__.splitlines()[0],
                                      epilog="Rules an attack can expect: " + ", ".join(sorted(RULES)) + ".")
     parser.add_argument("policy", type=Path, help="The policy JSON to check")
     parser.add_argument("--checks", type=Path, required=True, help="JSON with an attack set and a control set")

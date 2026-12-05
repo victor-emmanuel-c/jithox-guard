@@ -1,0 +1,24 @@
+# Publishes to PyPI with trusted publishing. No token is stored anywhere. It runs only when started by hand
+# until PyPI has a trusted publisher for project "jithox" with this repository, workflow "publish.yml" and
+# environment "pypi"; then the trigger can become a published release. Actions are pinned to full commit SHAs.
+name: publish
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  pypi:
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - run: uv build
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3

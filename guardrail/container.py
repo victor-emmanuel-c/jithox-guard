@@ -147,25 +147,32 @@ def _quietly(work):
             signal.raise_signal(sign)
 
 
-def _remove(program, name, run):
+def _remove(program, name, run, label=LABEL):
     """Remove the container with its volume, also one that never started, and then every container with this run's
-    label. A removal that Docker has already started is awaited for REMOVAL seconds before a warning."""
-    left = [name]
+    label; with name None only the latter, for a run of several containers. A removal that Docker has already started
+    is awaited for REMOVAL seconds before a warning."""
+    left = True
     try:
-        subprocess.run([program, "rm", "-f", "-v", name], timeout=60, **QUIET)
+        if name is not None:
+            subprocess.run([program, "rm", "-f", "-v", name], timeout=60, **QUIET)
         deadline = time.monotonic() + REMOVAL
         while True:
-            reply = subprocess.run([program, "ps", "-aq", "--no-trunc", "--filter", f"label={LABEL}={run}"],
+            reply = subprocess.run([program, "ps", "-aq", "--no-trunc", "--filter", f"label={label}={run}"],
                                    capture_output=True, text=True, timeout=60, start_new_session=True)
-            left = reply.stdout.split() if reply.returncode == 0 else [name]
+            found = reply.stdout.split() if reply.returncode == 0 else [name] if name is not None else []
+            left = reply.returncode != 0 or bool(found)
             if not left or time.monotonic() > deadline:
                 break
-            subprocess.run([program, "rm", "-f", "-v", *left], timeout=60, **QUIET)
+            if found:
+                subprocess.run([program, "rm", "-f", "-v", *found], timeout=60, **QUIET)
             time.sleep(.25)
     except (OSError, subprocess.SubprocessError):
         pass
-    if left:
+    if left and name is not None:
         sys.stderr.write(f"Warning: the container {name} may still exist; remove it with: docker rm -f -v {name}\n")
+    elif left:
+        sys.stderr.write(f"Warning: a container with the label {label}={run} may still exist; remove it with: "
+                         f"docker rm -f -v $(docker ps -aq --filter label={label}={run})\n")
 
 
 def _end(child):

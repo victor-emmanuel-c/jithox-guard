@@ -839,6 +839,11 @@ class PolicyEngine(CallPolicy):
         """Write one audit record. A deferred record (a timing row) is written with the next record that this
         process writes to the same log, or by flush(), so a tool call costs one durable write before it is forwarded
         and one before its result is returned. Records that wait at the same time share one append."""
+        # A record names a tool only when the policy declares it. A client chooses the name of a call; one the policy
+        # does not declare never reaches the log, whatever the rule, so every name there is at most 128 characters
+        # without a control character.
+        if not (type(tool) is str and tool in self._tools):
+            tool = None
         try:
             args_hash = audit.digest(payload)
         except (ValueError, TypeError, RecursionError, OverflowError):

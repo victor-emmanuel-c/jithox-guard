@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "jithox"
-version = "0.2.0rc1"
+version = "0.2.0rc2"
 description = "Local stdio MCP policy enforcement and tamper-evident audit verification"
 readme = "README.md"
 requires-python = ">=3.9.6"
@@ -23,6 +23,8 @@ only-include = [
   "guardrail/mcp_proxy.py", "guardrail/policy_engine.py", "guardrail/practice.py", "guardrail/scan.py", "guardrail/scan_policy.py", "guardrail/verify_policy.py",
   "scripts/jithox.py", "scripts/jithox_paths.py", "scripts/atomic_jsonl.py",
   "examples/quickstart/demo_mcp_server.py", "examples/quickstart/policy.json",
+  "examples/demo/policy_demo.py", "examples/demo/base.json", "examples/demo/approval-removed.json", "examples/demo/write-closed.json",
+  "examples/demo/checks.json", "examples/demo/tools.json",
 ]
 
 [tool.hatch.build.targets.wheel]
@@ -31,7 +33,7 @@ dev-mode-dirs = ["scripts/editable"]
 # uvx --from . reuses its build of this folder until one of these files changes; uv alone watches pyproject.toml.
 [tool.uv]
 cache-keys = [{ file = "pyproject.toml" }, { file = "guardrail/*.py" }, { file = "scripts/*.py" },
-              { file = "examples/quickstart/*" }]
+              { file = "examples/quickstart/*" }, { file = "examples/demo/*" }]
 
 [tool.hatch.build.targets.wheel.sources]
 "" = "jithox_cli"

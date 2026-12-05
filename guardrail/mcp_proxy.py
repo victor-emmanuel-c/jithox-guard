@@ -40,6 +40,10 @@ class PolicyFileError(Exception):
     """A tenant policy file that cannot be read. The text names the tenant at most, never a path."""
 
 
+class TenantsError(ValueError):
+    """A tenants file that does not load. The text names an entry by its number at most, never a key or a value."""
+
+
 def finite(token):
     number = float(token)
     if not math.isfinite(number):
@@ -174,9 +178,9 @@ class Session:
             self.denied(ident, decision)
         if decision.rule_id != "audit.unavailable":
             elapsed = round((time.perf_counter_ns() - started) / 1_000_000, 6)
-            timing = self.engine.record(name if decision.rule_id != "tool.unknown" else None, "timing", decision,
-                                        arguments, shadowable=decision.would_block, delivery=(decision.seq, elapsed),
-                                        defer=True)
+            # record() keeps the name only when the policy declares it: the client chose it.
+            timing = self.engine.record(name, "timing", decision, arguments, shadowable=decision.would_block,
+                                        delivery=(decision.seq, elapsed), defer=True)
             if timing.rule_id == "audit.unavailable":
                 raise OSError("Could not publish dispatch timing")
 
@@ -449,6 +453,9 @@ def main(argv=None, *, prog=None):
             return code
     except PolicyFileError as exc:
         print(f"Could not read the policy file of {exc}.", file=sys.stderr)
+        return 1
+    except TenantsError as exc:
+        print(f"Could not load the tenants file: {exc}.", file=sys.stderr)
         return 1
     except PolicyError as exc:  # Only loading a policy raises it; the text names a field, never a value.
         print(f"Could not load the policy: {exc}.", file=sys.stderr)
